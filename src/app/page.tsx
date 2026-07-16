@@ -85,6 +85,7 @@ export default function Home() {
   const [restaurantResults, setRestaurantResults] = useState<Record<string, Restaurant[]>>({});
   const [isSearching, setIsSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
+  const [noRestaurantResults, setNoRestaurantResults] = useState(false);
   const [isPickCardOpen, setIsPickCardOpen] = useState(false);
   const searchPromiseRef = useRef<Promise<void> | null>(null);
   const searchSessionRef = useRef(0);
@@ -117,6 +118,7 @@ export default function Home() {
     const sessionId = ++searchSessionRef.current;
     setIsSearching(true);
     setSearchFailed(false);
+    setNoRestaurantResults(false);
     const params = `&latitude=${origin.latitude}&longitude=${origin.longitude}`;
     const work = Promise.allSettled(allMenus.map(async (menu) => {
       const response = await fetch(`/api/restaurants?menu=${encodeURIComponent(menu.name)}${params}`);
@@ -127,7 +129,9 @@ export default function Home() {
       const successful = settled.filter((item): item is PromiseFulfilledResult<{ menuName: string } & RestaurantResponse> => item.status === "fulfilled").map((item) => item.value);
       if (sessionId !== searchSessionRef.current) return;
       if (!successful.length) { setSearchFailed(true); return; }
-      setRestaurantResults(Object.fromEntries(successful.map(({ menuName, restaurants }) => [menuName, restaurants])));
+      const results = Object.fromEntries(successful.map(({ menuName, restaurants }) => [menuName, restaurants]));
+      setRestaurantResults(results);
+      if (!successful.some(({ restaurants }) => restaurants.length > 0)) setNoRestaurantResults(true);
     }).catch(() => { if (sessionId === searchSessionRef.current) setSearchFailed(true); }).finally(() => { if (sessionId === searchSessionRef.current) setIsSearching(false); });
     searchPromiseRef.current = work;
     return work;
@@ -192,7 +196,7 @@ export default function Home() {
     setStep("location"); setWeather(null); setMood(null); setStyle(null); setSelectedMenu(null);
     searchSessionRef.current += 1;
     locationSessionRef.current += 1;
-    setCoordinates(null); setLocationLabel(""); setLocationInput(""); setLocationError(""); setIsLocationInputOpen(false); setIsLocating(false); setRestaurantResults({}); setSearchFailed(false); setIsPickCardOpen(false); searchPromiseRef.current = null;
+    setCoordinates(null); setLocationLabel(""); setLocationInput(""); setLocationError(""); setIsLocationInputOpen(false); setIsLocating(false); setRestaurantResults({}); setSearchFailed(false); setNoRestaurantResults(false); setIsPickCardOpen(false); searchPromiseRef.current = null;
   };
 
   return <main className="app-shell"><section className="phone-frame" aria-label="뭐먹징 메뉴 추천 대화">
@@ -208,7 +212,7 @@ export default function Home() {
       {step === "style" && <ChoiceGrid choices={styleChoices} onChoose={chooseStyle} />}
       {style && <UserBubble>{style.emoji} {style.label}</UserBubble>}
       {step === "thinking" && <ChatBubble><div className="thinking"><span className="thinking-dots"><i /><i /><i /></span><p>{isSearching ? "근처 식당도 같이 찾아보는 중이냥..." : "오늘 상황을 열심히 생각하는 중이냥..."}</p></div></ChatBubble>}
-      {step === "recommendations" && <>{rankedRecommendations.length ? <><ChatBubble><p>{weather?.label === "비" ? "비 오는 날" : "오늘 같은 날"} {mood?.label === "피곤해요" ? "기운도 채우고" : "기분 좋게 먹을 수 있는"} 메뉴를 골라봤냥!</p><p className="emphasis">가까운 식당이 있는 메뉴들이냥!</p></ChatBubble><div className="recommendation-stack">{rankedRecommendations.map(({ menu, closest, placeCount }, index) => <button className={`menu-card ${index === 0 ? "menu-card--top" : ""}`} key={menu.name} onClick={() => { setSelectedMenu(menu); setStep("restaurants"); }}><span className="menu-rank">{index === 0 ? "밥냥이의 픽" : `${index + 1}순위`}</span><span className="menu-emoji">{menu.emoji}</span><span className="menu-content"><strong>{menu.name}</strong><small>{menu.note}</small></span><span className="menu-distance">{closest.distanceM}m · {placeCount}곳<b>›</b></span></button>)}</div></> : <ChatBubble><p>{searchFailed ? "식당을 찾지 못했냥. 처음부터 다시 해 볼까냥?" : "가까운 메뉴를 더 찾아보고 있냥..."}</p></ChatBubble>}</>}
+      {step === "recommendations" && <>{rankedRecommendations.length ? <><ChatBubble><p>{weather?.label === "비" ? "비 오는 날" : "오늘 같은 날"} {mood?.label === "피곤해요" ? "기운도 채우고" : "기분 좋게 먹을 수 있는"} 메뉴를 골라봤냥!</p><p className="emphasis">가까운 식당이 있는 메뉴들이냥!</p></ChatBubble><div className="recommendation-stack">{rankedRecommendations.map(({ menu, closest, placeCount }, index) => <button className={`menu-card ${index === 0 ? "menu-card--top" : ""}`} key={menu.name} onClick={() => { setSelectedMenu(menu); setStep("restaurants"); }}><span className="menu-rank">{index === 0 ? "밥냥이의 픽" : `${index + 1}순위`}</span><span className="menu-emoji">{menu.emoji}</span><span className="menu-content"><strong>{menu.name}</strong><small>{menu.note}</small></span><span className="menu-distance">{closest.distanceM}m · {placeCount}곳<b>›</b></span></button>)}</div></> : <ChatBubble><p>{searchFailed ? "식당을 찾지 못했냥. 처음부터 다시 해 볼까냥?" : noRestaurantResults ? "앗, 이 근처에서는 딱 맞는 식당을 못 찾았냥. 동네를 바꿔서 다시 볼까냥?" : "가까운 메뉴를 더 찾아보고 있냥..."}</p>{(searchFailed || noRestaurantResults) && <button className="retry-button" onClick={restart}>동네 다시 고르기</button>}</ChatBubble>}</>}
       {step === "restaurants" && selectedMenu && <><UserBubble>{selectedMenu.emoji} {selectedMenu.name} 먹을래!</UserBubble><ChatBubble><p><strong>{selectedMenu.name}</strong>, 좋은 선택이냥! 가까운 곳으로 안내해 줄게냥 🐾</p></ChatBubble>{selectedRestaurants.length ? <><div className="restaurant-list">{selectedRestaurants.map((restaurant, index) => <article className="restaurant-card" key={restaurant.id}><span className="restaurant-number">0{index + 1}</span><div><h2>{restaurant.name}</h2><p>{restaurant.address}</p><small>📍 {restaurant.distanceM}m · 도보 약 {walkingTime(restaurant.distanceM)}분</small></div><a href={directionsUrl(restaurant, coordinates)} target="_blank" rel="noreferrer">길찾기</a></article>)}</div><button className="pick-card-button" onClick={() => setIsPickCardOpen(true)}>🐾 밥냥이의 오늘 픽 보기</button></> : <p className="demo-note">가까운 식당을 못 찾았냥. 처음부터 다시 해 볼까냥?</p>}</>}
     </div>
   </section>{isPickCardOpen && selectedMenu && <div className="pick-card-overlay" role="presentation" onClick={() => setIsPickCardOpen(false)}><section className="pick-card" role="dialog" aria-modal="true" aria-label="밥냥이의 오늘 픽" onClick={(event) => event.stopPropagation()}><button className="pick-card-close" onClick={() => setIsPickCardOpen(false)} aria-label="카드 닫기">×</button><div className="tarot-sparkles" aria-hidden="true">✦ · ✧ · ✦</div><p className="tarot-title">THE DAILY BAP</p><div className="tarot-portrait" aria-hidden="true"><span className="tarot-moon">☾</span><span className="tarot-star tarot-star--one">✦</span><span className="tarot-star tarot-star--two">✧</span><CatAvatar /></div><p className="pick-card-kicker">밥냥이의 오늘 픽 🐾</p><h2>오늘은 {selectedMenu.name}<br />먹는 날!</h2><div className="pick-card-menu"><span>{selectedMenu.emoji}</span><strong>{selectedMenu.name}</strong></div><p className="pick-card-context">{weather?.emoji} {weather?.label} · {mood?.emoji} {mood?.label}</p>{pickRestaurant && <p className="pick-card-place">📍 {pickRestaurant.name}<br /><small>{pickRestaurant.distanceM}m · 도보 약 {walkingTime(pickRestaurant.distanceM)}분</small></p>}<p className="pick-card-message">맛있게 먹고 와라냥! 🍚</p><p className="tarot-footer">✧ GOOD LUNCH ✧</p></section></div>}</main>;

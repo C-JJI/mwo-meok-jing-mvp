@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-:root { --ink: #503a3c; --pink: #f7a2b2; --deep-pink: #e87891; --cream: #fffaf4; }
+:root { --ink: #503a3c; --pink: #f7a2b2; --deep-pink: #e87891; --cream: #fffaf4; }.retry-button { margin-top: 10px; border: 1.5px solid #f2b6bb; border-radius: 9px; padding: 8px 10px; background: #fff4f2; color: #a0646b; font-size: 12px; font-weight: 800; }
 * { box-sizing: border-box; }
 body { margin: 0; background: #f8ebe7; color: var(--ink); font-family: Arial, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
 button, a { font: inherit; } button { cursor: pointer; }
