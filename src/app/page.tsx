@@ -30,7 +30,7 @@ const restaurants: Record<string, { name: string; distance: string; detail: stri
   라멘: [{ name: "멘야 역삼", distance: "360m · 도보 5분", detail: "진한 돈코츠 라멘" }, { name: "라멘 한그릇", distance: "540m · 도보 7분", detail: "깔끔한 쇼유 라멘" }, { name: "면의 온도", distance: "780m · 도보 10분", detail: "혼자 가기 좋은 곳" }],
 };
 
-function greetingForHour(hour: number) { if (hour < 11) return "오늘 점심, 미리 같이 골라볼까냥?"; if (hour < 14) return "오늘 점심 같이 골라보자냥!"; if (hour < 17) return "늦은 점심, 아직 고민 중이냥?"; if (hour < 21) return "오늘 저녁도 밥냥이랑 골라보자냥!"; return "야식, 가볍게 골라볼까냥?"; }
+function greetingForHour(hour: number) { if (hour < 11) return "오늘 점심, 밥냥이랑 같이 골라볼까냥?"; if (hour < 14) return "오늘 점심, 같이 골라보자냥!"; if (hour < 17) return "늦은 점심, 아직 고민 중이냥?"; if (hour < 21) return "오늘 저녁도 밥냥이랑 골라보자냥!"; return "야식, 가볍게 골라볼까냥?"; }
 
 function CatAvatar({ small = false }: { small?: boolean }) { return <span className={`cat-avatar ${small ? "cat-avatar--small" : ""}`} aria-hidden="true"><span className="cat-ear cat-ear--left" /><span className="cat-ear cat-ear--right" /><span className="cat-eye cat-eye--left" /><span className="cat-eye cat-eye--right" /><span className="cat-mouth">ᴗ</span></span>; }
 function ChatBubble({ children }: { children: React.ReactNode }) { return <div className="chat-row"><CatAvatar /><div className="chat-bubble">{children}</div></div>; }
@@ -46,7 +46,11 @@ export default function Home() {
   const [locationLabel, setLocationLabel] = useState("서울 강남구 역삼로 160");
   const greeting = useMemo(() => greetingForHour(new Date().getHours()), []);
   const recommendations = style ? menuSets[style.value] : [];
-  const recommendedRestaurants = selectedMenu ? restaurants[selectedMenu.name] ?? restaurants.순댓국 : [];
+  const recommendedRestaurants = selectedMenu ? restaurants[selectedMenu.name] ?? [
+    { name: `역삼 ${selectedMenu.name} 한 끼`, distance: "330m · 도보 5분", detail: `${selectedMenu.name} 먹기 좋은 가까운 곳` },
+    { name: `오늘의 ${selectedMenu.name}`, distance: "560m · 도보 8분", detail: "혼자 가기 편한 곳" },
+    { name: `${selectedMenu.name} 맛집`, distance: "790m · 도보 11분", detail: "점심에 들르기 좋아요" },
+  ] : [];
   const handleLocation = () => { if (navigator.geolocation) navigator.geolocation.getCurrentPosition(() => setLocationLabel("현재 위치 주변"), () => setLocationLabel("서울 강남구 역삼로 160"), { enableHighAccuracy: false, timeout: 5000 }); setStep("weather"); };
   const chooseStyle = (choice: Choice) => { setStyle(choice); setStep("thinking"); window.setTimeout(() => setStep("recommendations"), 1400); };
   const restart = () => { setStep("location"); setWeather(null); setMood(null); setStyle(null); setSelectedMenu(null); };
@@ -54,18 +58,18 @@ export default function Home() {
   return <main className="app-shell"><section className="phone-frame" aria-label="뭐먹징 메뉴 추천 대화">
     <header className="app-header"><div className="brand"><CatAvatar small /><div><p className="brand-name">뭐먹징<span>?!</span></p><p className="brand-subtitle">밥냥이랑 같이 고르는 한 끼</p></div></div><button className="restart-button" onClick={restart} aria-label="처음부터 다시 시작">↻</button></header>
     <div className="chat-scroll"><div className="date-label">오늘의 한 끼 고민</div>
-      <ChatBubble><p className="greeting">{greeting}</p><p className="soft-copy">밥냥이가 같이 고민해 줄게냥 🍚</p></ChatBubble>
-      {step !== "location" && <><UserBubble>가까운 곳 기준으로 찾아줘!</UserBubble><ChatBubble><p>좋다냥! 너무 멀면 힘드니까, 갈 만한 곳도 살짝 살펴볼게냥.</p><p className="location-chip">📍 {locationLabel}</p></ChatBubble><ChatBubble><p>지금 날씨는 어떤가냥?</p></ChatBubble></>}
+      <ChatBubble><p className="greeting">{greeting}</p><p className="soft-copy">밥냥이랑 같이 고민해 보자냥 🍚</p></ChatBubble>
+      {step !== "location" && <><UserBubble>가까운 곳 기준으로 찾아줘!</UserBubble><ChatBubble><p>좋다냥! 너무 멀면 곤란하니까, 갈 만한 곳 먼저 찾아볼까냥!?</p><p className="location-chip">📍 {locationLabel}</p></ChatBubble><ChatBubble><p>지금 날씨는 어떠냥?</p></ChatBubble></>}
       {step === "location" && <div className="choice-block location-actions"><button className="primary-choice" onClick={handleLocation}>📍 내 위치 사용하기</button><button className="secondary-choice" onClick={() => setStep("weather")}>역삼로 160으로 볼래요</button></div>}
       {step === "weather" && <ChoiceGrid choices={weatherChoices} onChoose={(choice) => { setWeather(choice); setStep("mood"); }} />}
-      {weather && <><UserBubble>{weather.emoji} {weather.label}</UserBubble><ChatBubble><p>{weather.label === "비" ? "비 오는 날이냥! 우산 들고 너무 멀리 가면 피곤하잖냥." : "좋다냥, 오늘 날씨도 참고해 둘게냥!"}</p><p>지금 기분이나 컨디션은 어떠냥?</p></ChatBubble></>}
+      {weather && <><UserBubble>{weather.emoji} {weather.label}</UserBubble><ChatBubble><p>{weather.label === "비" ? "비 오는 날이냥! 멀리 가면 피곤하니까 가까운 곳으로 찾아볼게냥." : "좋다냥, 오늘 날씨도 참고할게냥!"}</p><p>지금 기분이나 컨디션은 어때냥?</p></ChatBubble></>}
       {step === "mood" && <ChoiceGrid choices={moodChoices} onChoose={(choice) => { setMood(choice); setStep("style"); }} />}
-      {mood && <><UserBubble>{mood.emoji} {mood.label}</UserBubble><ChatBubble><p>알겠다냥. 마지막으로 어떤 스타일이 끌리냥?</p></ChatBubble></>}
+      {mood && <><UserBubble>{mood.emoji} {mood.label}</UserBubble><ChatBubble><p>알겠다냥. 마지막으로 어떤 게 당기냥?</p></ChatBubble></>}
       {step === "style" && <ChoiceGrid choices={styleChoices} onChoose={chooseStyle} />}
       {style && <UserBubble>{style.emoji} {style.label}</UserBubble>}
-      {step === "thinking" && <ChatBubble><div className="thinking"><span className="thinking-dots"><i /><i /><i /></span><p>오늘 상황이랑 가까운 곳을 같이 고민 중이냥...</p></div></ChatBubble>}
-      {step === "recommendations" && style && <><ChatBubble><p>{weather?.label === "비" ? "비 오는 날" : "오늘 같은 날"} {mood?.label === "피곤해요" ? "너무 무겁지 않게 에너지 채우는" : "기분 좋게 먹기 좋은"} 메뉴를 골라봤다냥.</p><p className="emphasis">멀지 않은 곳이 있는 메뉴들이냥!</p></ChatBubble><div className="recommendation-stack">{recommendations.map((menu, index) => <button className={`menu-card ${index === 0 ? "menu-card--top" : ""}`} key={menu.name} onClick={() => { setSelectedMenu(menu); setStep("restaurants"); }}><span className="menu-rank">{index === 0 ? "밥냥이의 픽" : `${index + 1}순위`}</span><span className="menu-emoji">{menu.emoji}</span><span className="menu-content"><strong>{menu.name}</strong><small>{menu.note}</small></span><span className="menu-distance">{menu.distance}<b>›</b></span></button>)}</div></>}
-      {step === "restaurants" && selectedMenu && <><UserBubble>{selectedMenu.emoji} {selectedMenu.name} 먹을래!</UserBubble><ChatBubble><p><strong>{selectedMenu.name}</strong>, 좋은 선택이다냥! 가까운 곳으로 안내할게냥 🐾</p></ChatBubble><div className="restaurant-list">{recommendedRestaurants.map((restaurant, index) => <article className="restaurant-card" key={restaurant.name}><span className="restaurant-number">0{index + 1}</span><div><h2>{restaurant.name}</h2><p>{restaurant.detail}</p><small>📍 {restaurant.distance}</small></div><a href={`https://map.kakao.com/?q=${encodeURIComponent(`${locationLabel} ${selectedMenu.name}`)}`} target="_blank" rel="noreferrer">길찾기</a></article>)}</div><p className="demo-note">지금은 발표용 데모 식당 정보다냥. Kakao Local API를 연결하면 실제 검색 결과로 바뀐다냥.</p></>}
+      {step === "thinking" && <ChatBubble><div className="thinking"><span className="thinking-dots"><i /><i /><i /></span><p>오늘 상황이랑 가까운 곳을 열심히 찾아보는 중이냥...</p></div></ChatBubble>}
+      {step === "recommendations" && style && <><ChatBubble><p>{weather?.label === "비" ? "비 오는 날" : "오늘 같은 날"} {mood?.label === "피곤해요" ? "기운도 채우고" : "기분 좋게 먹을 수 있는"} 메뉴를 밥냥이가 골라봤냥!</p><p className="emphasis">가까운 곳에서 먹을 수 있는 메뉴들이냥!</p></ChatBubble><div className="recommendation-stack">{recommendations.map((menu, index) => <button className={`menu-card ${index === 0 ? "menu-card--top" : ""}`} key={menu.name} onClick={() => { setSelectedMenu(menu); setStep("restaurants"); }}><span className="menu-rank">{index === 0 ? "밥냥이의 픽" : `${index + 1}순위`}</span><span className="menu-emoji">{menu.emoji}</span><span className="menu-content"><strong>{menu.name}</strong><small>{menu.note}</small></span><span className="menu-distance">{menu.distance}<b>›</b></span></button>)}</div></>}
+      {step === "restaurants" && selectedMenu && <><UserBubble>{selectedMenu.emoji} {selectedMenu.name} 먹을래!</UserBubble><ChatBubble><p><strong>{selectedMenu.name}</strong>, 좋은 선택이냥! 가까운 곳으로 안내해 줄게냥 🐾</p></ChatBubble><div className="restaurant-list">{recommendedRestaurants.map((restaurant, index) => <article className="restaurant-card" key={restaurant.name}><span className="restaurant-number">0{index + 1}</span><div><h2>{restaurant.name}</h2><p>{restaurant.detail}</p><small>📍 {restaurant.distance}</small></div><a href={`https://map.kakao.com/?q=${encodeURIComponent(`${locationLabel} ${selectedMenu.name}`)}`} target="_blank" rel="noreferrer">길찾기</a></article>)}</div><p className="demo-note">지금은 발표용 데모 식당 정보다냥. Kakao Local API를 연결하면 실제 검색 결과로 바뀐다냥.</p></>}
     </div>
   </section></main>;
 }
