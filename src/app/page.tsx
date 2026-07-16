@@ -62,9 +62,9 @@ export default function Home() {
       {step !== "location" && <><UserBubble>가까운 곳 기준으로 찾아줘!</UserBubble><ChatBubble><p>좋다냥! 너무 멀면 곤란하니까, 갈 만한 곳 먼저 찾아볼까냥!?</p><p className="location-chip">📍 {locationLabel}</p></ChatBubble><ChatBubble><p>지금 날씨는 어떠냥?</p></ChatBubble></>}
       {step === "location" && <div className="choice-block location-actions"><button className="primary-choice" onClick={handleLocation}>📍 내 위치 사용하기</button><button className="secondary-choice" onClick={() => setStep("weather")}>역삼로 160으로 볼래요</button></div>}
       {step === "weather" && <ChoiceGrid choices={weatherChoices} onChoose={(choice) => { setWeather(choice); setStep("mood"); }} />}
-      {weather && <><UserBubble>{weather.emoji} {weather.label}</UserBubble><ChatBubble><p>{weather.label === "비" ? "비 오는 날이냥! 멀리 가면 피곤하니까 가까운 곳으로 찾아볼게냥." : "좋다냥, 오늘 날씨도 참고할게냥!"}</p><p>지금 기분이나 컨디션은 어때냥?</p></ChatBubble></>}
+      {weather && <><UserBubble>{weather.emoji} {weather.label}</UserBubble><ChatBubble><p>{weather.label === "비" ? "비 오는 날이냥! 멀리 가면 피곤하니까 가까운 곳으로 찾아볼게냥." : "좋다냥, 오늘 날씨도 참고할게냥!"}</p><p>지금 기분이나 컨디션은 어떠냥?!</p></ChatBubble></>}
       {step === "mood" && <ChoiceGrid choices={moodChoices} onChoose={(choice) => { setMood(choice); setStep("style"); }} />}
-      {mood && <><UserBubble>{mood.emoji} {mood.label}</UserBubble><ChatBubble><p>알겠다냥. 마지막으로 어떤 게 당기냥?</p></ChatBubble></>}
+      {mood && <><UserBubble>{mood.emoji} {mood.label}</UserBubble><ChatBubble><p>알겠다냥! 마지막으로 뭐가 당기냥?!</p></ChatBubble></>}
       {step === "style" && <ChoiceGrid choices={styleChoices} onChoose={chooseStyle} />}
       {style && <UserBubble>{style.emoji} {style.label}</UserBubble>}
       {step === "thinking" && <ChatBubble><div className="thinking"><span className="thinking-dots"><i /><i /><i /></span><p>오늘 상황이랑 가까운 곳을 열심히 찾아보는 중이냥...</p></div></ChatBubble>}
