@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { type FormEvent, useMemo, useRef, useState } from "react";
 
 type Step = "location" | "weather" | "mood" | "style" | "thinking" | "recommendations" | "restaurants";
 type Choice = { label: string; value: string; emoji: string };
@@ -8,6 +8,7 @@ type Coordinates = { latitude: number; longitude: number };
 type Menu = { name: string; emoji: string; note: string; category: string };
 type Restaurant = { id: string; name: string; address: string; phone: string; distanceM: number; latitude: number; longitude: number; placeUrl: string };
 type RestaurantResponse = { restaurants: Restaurant[]; center: { latitude: string; longitude: string } };
+type LocationResponse = { latitude: number; longitude: number; label: string };
 
 const DEFAULT_LOCATION = "서울 강남구 역삼로 160";
 
@@ -79,6 +80,8 @@ export default function Home() {
   const [selectedMenu, setSelectedMenu] = useState<Menu | null>(null);
   const [coordinates, setCoordinates] = useState<Coordinates | null>(null);
   const [locationLabel, setLocationLabel] = useState(DEFAULT_LOCATION);
+  const [locationInput, setLocationInput] = useState("");
+  const [locationError, setLocationError] = useState("");
   const [restaurantResults, setRestaurantResults] = useState<Record<string, Restaurant[]>>({});
   const [isSearching, setIsSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
@@ -136,6 +139,27 @@ export default function Home() {
     void searchRestaurants(null);
   };
 
+  const chooseTypedLocation = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = locationInput.trim();
+    if (!query) { setLocationError("동네나 역 이름을 적어 달라냥!"); return; }
+    setLocationError("");
+    setLocationLabel("동네를 찾는 중이냥...");
+    try {
+      const response = await fetch(`/api/location?query=${encodeURIComponent(query)}`);
+      if (!response.ok) throw new Error("Location lookup failed");
+      const location = await response.json() as LocationResponse;
+      const origin = { latitude: location.latitude, longitude: location.longitude };
+      setCoordinates(origin);
+      setLocationLabel(location.label);
+      setStep("weather");
+      void searchRestaurants(origin);
+    } catch {
+      setLocationError("그 동네를 못 찾았어냥. ‘강남역’처럼 다시 적어 볼래냥?");
+      setLocationLabel(DEFAULT_LOCATION);
+    }
+  };
+
   const useCurrentLocation = () => {
     setStep("weather");
     setLocationLabel("현재 위치 확인 중...");
@@ -162,7 +186,7 @@ export default function Home() {
 
   const restart = () => {
     setStep("location"); setWeather(null); setMood(null); setStyle(null); setSelectedMenu(null);
-    setCoordinates(null); setLocationLabel(DEFAULT_LOCATION); setRestaurantResults({}); setSearchFailed(false); setIsPickCardOpen(false); searchPromiseRef.current = null;
+    setCoordinates(null); setLocationLabel(DEFAULT_LOCATION); setLocationInput(""); setLocationError(""); setRestaurantResults({}); setSearchFailed(false); setIsPickCardOpen(false); searchPromiseRef.current = null;
   };
 
   return <main className="app-shell"><section className="phone-frame" aria-label="뭐먹징 메뉴 추천 대화">
@@ -170,7 +194,7 @@ export default function Home() {
     <div className="chat-scroll"><div className="date-label">오늘의 한 끼 고민</div>
       <ChatBubble><p className="greeting">{greeting}</p><p className="soft-copy">밥냥이랑 같이 고민해 보자냥 🍚</p></ChatBubble>
       {step !== "location" && <><UserBubble>가까운 곳 기준으로 찾아줘!</UserBubble><ChatBubble><p>좋다냥! 너무 멀면 곤란하니까, 갈 만한 곳 먼저 찾아볼까냥!?</p><p className="location-chip">📍 {locationLabel}</p></ChatBubble><ChatBubble><p>지금 날씨는 어떠냥?</p></ChatBubble></>}
-      {step === "location" && <div className="choice-block location-actions"><button className="primary-choice" onClick={useCurrentLocation}>📍 내 위치 사용하기</button><button className="secondary-choice" onClick={chooseDefaultLocation}>역삼로 160으로 볼래요</button></div>}
+      {step === "location" && <div className="choice-block location-actions"><button className="primary-choice" onClick={useCurrentLocation}>📍 내 위치 사용하기</button><form className="location-form" onSubmit={chooseTypedLocation}><label htmlFor="location-input">아니면 동네를 직접 골라도 돼냥!</label><div><input id="location-input" value={locationInput} onChange={(event) => setLocationInput(event.target.value)} placeholder="예: 강남역, 성수역, 서울 마포구" /><button type="submit">찾기</button></div>{locationError && <p className="location-error">{locationError}</p>}</form><button className="secondary-choice location-demo" onClick={chooseDefaultLocation}>발표 장소(역삼로 160)로 볼래요</button></div>}
       {step === "weather" && <ChoiceGrid choices={weatherChoices} onChoose={(choice) => { setWeather(choice); setStep("mood"); }} />}
       {weather && <><UserBubble>{weather.emoji} {weather.label}</UserBubble><ChatBubble><p>{weather.label === "비" ? "비 오는 날이냥! 멀리 가면 피곤하니까 가까운 곳으로 찾아볼게냥." : "좋다냥, 오늘 날씨도 참고할게냥!"}</p><p>지금 기분이나 컨디션은 어떠냥?!</p></ChatBubble></>}
       {step === "mood" && <ChoiceGrid choices={moodChoices} onChoose={(choice) => { setMood(choice); setStep("style"); }} />}
