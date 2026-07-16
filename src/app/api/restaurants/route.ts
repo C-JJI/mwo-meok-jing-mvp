@@ -2,6 +2,20 @@ import { type NextRequest, NextResponse } from "next/server";
 
 const DEFAULT_ADDRESS = "서울 강남구 역삼로 160";
 const KAKAO_LOCAL_URL = "https://dapi.kakao.com/v2/local";
+const MENU_ALIASES: Record<string, string[]> = {
+  "순댓국": ["순대", "국밥"],
+  "칼국수": ["칼국수"],
+  "쌀국수": ["쌀국수"],
+  "돈까스": ["돈까스", "카츠"],
+  "제육볶음": ["제육"],
+  "비빔밥": ["비빔밥"],
+  "라멘": ["라멘", "멘야"],
+  "마라탕": ["마라"],
+  "파스타": ["파스타", "스파게티"],
+  "샐러드": ["샐러드", "포케"],
+  "샌드위치": ["샌드"],
+  "포케": ["포케"],
+};
 
 type KakaoAddressResult = {
   documents: Array<{ x: string; y: string }>;
@@ -72,14 +86,16 @@ export async function GET(request: NextRequest) {
         radius: "1500",
         sort: "distance",
         category_group_code: "FD6",
-        size: "3",
+        size: "15",
       }),
       key,
     );
+    const aliases = MENU_ALIASES[menu] ?? [menu];
+    const matchingPlaces = result.documents.filter((place) => aliases.some((alias) => place.place_name.includes(alias))).slice(0, 3);
 
     return NextResponse.json({
       center,
-      restaurants: result.documents.map((place) => ({
+      restaurants: matchingPlaces.map((place) => ({
         id: place.id,
         name: place.place_name,
         address: place.road_address_name || place.address_name,

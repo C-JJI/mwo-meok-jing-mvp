@@ -58,7 +58,8 @@ export default function Home() {
     const responses = await Promise.all(menus.map(async (menu) => {
       const response = await fetch(`/api/restaurants?menu=${encodeURIComponent(menu.name)}${params}`);
       if (!response.ok) throw new Error("Restaurant lookup failed");
-      const data = await response.json() as { restaurants: Restaurant[] };
+      const data = await response.json() as { restaurants: Restaurant[]; center: { latitude: string; longitude: string } };
+      setCoordinates({ latitude: Number(data.center.latitude), longitude: Number(data.center.longitude) });
       return [menu.name, data.restaurants] as const;
     }));
     setRestaurantResults(Object.fromEntries(responses));
