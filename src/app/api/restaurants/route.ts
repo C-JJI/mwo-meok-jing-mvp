@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-const DEFAULT_ADDRESS = "서울 강남구 역삼로 160";
 const KAKAO_LOCAL_URL = "https://dapi.kakao.com/v2/local";
 const MENU_ALIASES: Record<string, string[]> = {
   "순댓국": ["순대", "국밥"],
@@ -15,10 +14,6 @@ const MENU_ALIASES: Record<string, string[]> = {
   "샐러드": ["샐러드", "포케"],
   "샌드위치": ["샌드"],
   "포케": ["포케"],
-};
-
-type KakaoAddressResult = {
-  documents: Array<{ x: string; y: string }>;
 };
 
 type KakaoPlace = {
@@ -48,17 +43,6 @@ async function kakaoFetch<T>(path: string, params: URLSearchParams, key: string)
   return response.json() as Promise<T>;
 }
 
-async function defaultCoordinates(key: string) {
-  const result = await kakaoFetch<KakaoAddressResult>(
-    "/search/address.json",
-    new URLSearchParams({ query: DEFAULT_ADDRESS }),
-    key,
-  );
-  const address = result.documents[0];
-  if (!address) throw new Error("The default address could not be resolved.");
-  return { longitude: address.x, latitude: address.y };
-}
-
 export async function GET(request: NextRequest) {
   const key = process.env.KAKAO_REST_API_KEY;
   const menu = request.nextUrl.searchParams.get("menu")?.trim();
@@ -68,14 +52,17 @@ export async function GET(request: NextRequest) {
   if (!key) {
     return NextResponse.json({ error: "Kakao REST API key is not configured." }, { status: 500 });
   }
-  if (!menu) {
+  if (!menu || !MENU_ALIASES[menu]) {
     return NextResponse.json({ error: "A menu is required." }, { status: 400 });
+  }
+  const longitude = Number(requestedLongitude);
+  const latitude = Number(requestedLatitude);
+  if (!Number.isFinite(longitude) || !Number.isFinite(latitude) || longitude < 124 || longitude > 132 || latitude < 33 || latitude > 39) {
+    return NextResponse.json({ error: "Valid coordinates are required." }, { status: 400 });
   }
 
   try {
-    const center = requestedLongitude && requestedLatitude
-      ? { longitude: requestedLongitude, latitude: requestedLatitude }
-      : await defaultCoordinates(key);
+    const center = { longitude: requestedLongitude!, latitude: requestedLatitude! };
 
     const result = await kakaoFetch<KakaoKeywordResult>(
       "/search/keyword.json",

@@ -10,8 +10,6 @@ type Restaurant = { id: string; name: string; address: string; phone: string; di
 type RestaurantResponse = { restaurants: Restaurant[]; center: { latitude: string; longitude: string } };
 type LocationResponse = { latitude: number; longitude: number; label: string };
 
-const DEFAULT_LOCATION = "서울 강남구 역삼로 160";
-
 const weatherChoices: Choice[] = [
   { label: "맑음", value: "sunny", emoji: "☀️" }, { label: "흐림", value: "cloudy", emoji: "☁️" },
   { label: "비", value: "rainy", emoji: "🌧️" }, { label: "눈", value: "snowy", emoji: "❄️" },
@@ -79,15 +77,18 @@ export default function Home() {
   const [style, setStyle] = useState<Choice | null>(null);
   const [selectedMenu, setSelectedMenu] = useState<Menu | null>(null);
   const [coordinates, setCoordinates] = useState<Coordinates | null>(null);
-  const [locationLabel, setLocationLabel] = useState(DEFAULT_LOCATION);
+  const [locationLabel, setLocationLabel] = useState("");
   const [locationInput, setLocationInput] = useState("");
   const [locationError, setLocationError] = useState("");
   const [isLocationInputOpen, setIsLocationInputOpen] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
   const [restaurantResults, setRestaurantResults] = useState<Record<string, Restaurant[]>>({});
   const [isSearching, setIsSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [isPickCardOpen, setIsPickCardOpen] = useState(false);
   const searchPromiseRef = useRef<Promise<void> | null>(null);
+  const searchSessionRef = useRef(0);
+  const locationSessionRef = useRef(0);
   const greeting = useMemo(() => greetingForHour(new Date().getHours()), []);
 
   const rankedRecommendations = useMemo(() => {
@@ -112,10 +113,11 @@ export default function Home() {
   const selectedRestaurants = selectedMenu ? restaurantResults[selectedMenu.name] ?? [] : [];
   const pickRestaurant = selectedRestaurants[0];
 
-  const searchRestaurants = (origin: Coordinates | null) => {
+  const searchRestaurants = (origin: Coordinates) => {
+    const sessionId = ++searchSessionRef.current;
     setIsSearching(true);
     setSearchFailed(false);
-    const params = origin ? `&latitude=${origin.latitude}&longitude=${origin.longitude}` : "";
+    const params = `&latitude=${origin.latitude}&longitude=${origin.longitude}`;
     const work = Promise.allSettled(allMenus.map(async (menu) => {
       const response = await fetch(`/api/restaurants?menu=${encodeURIComponent(menu.name)}${params}`);
       if (!response.ok) throw new Error("Restaurant lookup failed");
@@ -123,33 +125,26 @@ export default function Home() {
       return { menuName: menu.name, ...data };
     })).then((settled) => {
       const successful = settled.filter((item): item is PromiseFulfilledResult<{ menuName: string } & RestaurantResponse> => item.status === "fulfilled").map((item) => item.value);
+      if (sessionId !== searchSessionRef.current) return;
       if (!successful.length) { setSearchFailed(true); return; }
       setRestaurantResults(Object.fromEntries(successful.map(({ menuName, restaurants }) => [menuName, restaurants])));
-      if (!origin) {
-        const center = successful[0].center;
-        setCoordinates({ latitude: Number(center.latitude), longitude: Number(center.longitude) });
-      }
-    }).catch(() => setSearchFailed(true)).finally(() => setIsSearching(false));
+    }).catch(() => { if (sessionId === searchSessionRef.current) setSearchFailed(true); }).finally(() => { if (sessionId === searchSessionRef.current) setIsSearching(false); });
     searchPromiseRef.current = work;
     return work;
-  };
-
-  const chooseDefaultLocation = () => {
-    setLocationLabel(DEFAULT_LOCATION);
-    setStep("weather");
-    void searchRestaurants(null);
   };
 
   const chooseTypedLocation = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = locationInput.trim();
     if (!query) { setLocationError("동네나 역 이름을 적어 달라냥!"); return; }
+    const locationSession = ++locationSessionRef.current;
     setLocationError("");
     setLocationLabel("동네를 찾는 중이냥...");
     try {
       const response = await fetch(`/api/location?query=${encodeURIComponent(query)}`);
       if (!response.ok) throw new Error("Location lookup failed");
       const location = await response.json() as LocationResponse;
+      if (locationSession !== locationSessionRef.current) return;
       const origin = { latitude: location.latitude, longitude: location.longitude };
       setCoordinates(origin);
       setLocationLabel(location.label);
@@ -157,23 +152,29 @@ export default function Home() {
       setStep("weather");
       void searchRestaurants(origin);
     } catch {
+      if (locationSession !== locationSessionRef.current) return;
       setLocationError("그 동네를 못 찾았어냥. ‘강남역’처럼 다시 적어 볼래냥?");
-      setLocationLabel(DEFAULT_LOCATION);
+      setLocationLabel("");
     }
   };
 
   const useCurrentLocation = () => {
-    setStep("weather");
+    const locationSession = ++locationSessionRef.current;
+    setLocationError("");
+    setIsLocating(true);
     setLocationLabel("현재 위치 확인 중...");
-    if (!navigator.geolocation) { chooseDefaultLocation(); return; }
+    if (!navigator.geolocation) { setIsLocating(false); setLocationLabel(""); setLocationError("이 기기에서는 현재 위치를 못 읽어와냥. 동네를 직접 입력해 줘!"); return; }
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (locationSession !== locationSessionRef.current) return;
         const origin = { latitude: position.coords.latitude, longitude: position.coords.longitude };
         setCoordinates(origin);
         setLocationLabel("현재 위치 주변");
+        setIsLocating(false);
+        setStep("weather");
         void searchRestaurants(origin);
       },
-      chooseDefaultLocation,
+      () => { if (locationSession === locationSessionRef.current) { setIsLocating(false); setLocationLabel(""); setLocationError("위치를 못 받아왔어냥. 동네를 직접 입력해 줘!"); } },
       { enableHighAccuracy: false, timeout: 7000 },
     );
   };
@@ -181,14 +182,16 @@ export default function Home() {
   const chooseStyle = async (choice: Choice) => {
     setStyle(choice);
     setStep("thinking");
-    const lookup = searchPromiseRef.current ?? searchRestaurants(coordinates);
+    const lookup = searchPromiseRef.current ?? (coordinates ? searchRestaurants(coordinates) : Promise.resolve());
     await Promise.all([lookup, new Promise((resolve) => window.setTimeout(resolve, 900))]);
     setStep("recommendations");
   };
 
   const restart = () => {
     setStep("location"); setWeather(null); setMood(null); setStyle(null); setSelectedMenu(null);
-    setCoordinates(null); setLocationLabel(DEFAULT_LOCATION); setLocationInput(""); setLocationError(""); setIsLocationInputOpen(false); setRestaurantResults({}); setSearchFailed(false); setIsPickCardOpen(false); searchPromiseRef.current = null;
+    searchSessionRef.current += 1;
+    locationSessionRef.current += 1;
+    setCoordinates(null); setLocationLabel(""); setLocationInput(""); setLocationError(""); setIsLocationInputOpen(false); setIsLocating(false); setRestaurantResults({}); setSearchFailed(false); setIsPickCardOpen(false); searchPromiseRef.current = null;
   };
 
   return <main className="app-shell"><section className="phone-frame" aria-label="뭐먹징 메뉴 추천 대화">
@@ -196,7 +199,7 @@ export default function Home() {
     <div className="chat-scroll"><div className="date-label">오늘의 한 끼 고민</div>
       <ChatBubble><p className="greeting">{greeting}</p><p className="soft-copy">밥냥이랑 같이 고민해 보자냥 🍚</p></ChatBubble>
       {step !== "location" && <><UserBubble>가까운 곳 기준으로 찾아줘!</UserBubble><ChatBubble><p>좋다냥! 너무 멀면 곤란하니까, 갈 만한 곳 먼저 찾아볼까냥!?</p><p className="location-chip">📍 {locationLabel}</p></ChatBubble><ChatBubble><p>지금 날씨는 어떠냥?</p></ChatBubble></>}
-      {step === "location" && <div className="choice-block location-actions"><button className="primary-choice" onClick={useCurrentLocation}>📍 내 위치 사용하기</button><button className="secondary-choice" onClick={() => setIsLocationInputOpen((isOpen) => !isOpen)}>✏️ 동네 직접 입력하기</button>{isLocationInputOpen && <form className="location-form" onSubmit={chooseTypedLocation}><label htmlFor="location-input">어디 근처에서 찾을까냥?</label><div><input id="location-input" autoFocus value={locationInput} onChange={(event) => setLocationInput(event.target.value)} placeholder="예: 강남역, 성수역, 서울 마포구" /><button type="submit">찾기</button></div>{locationError && <p className="location-error">{locationError}</p>}</form>}</div>}
+      {step === "location" && <div className="choice-block location-actions"><button className="primary-choice" onClick={useCurrentLocation} disabled={isLocating}>{isLocating ? "위치 확인 중이냥..." : "📍 내 위치 사용하기"}</button><button className="secondary-choice" onClick={() => setIsLocationInputOpen((isOpen) => !isOpen)} disabled={isLocating}>✏️ 동네 직접 입력하기</button>{locationError && !isLocationInputOpen && <p className="location-error">{locationError}</p>}{isLocationInputOpen && <form className="location-form" onSubmit={chooseTypedLocation}><label htmlFor="location-input">어디 근처에서 찾을까냥?</label><div><input id="location-input" autoFocus value={locationInput} onChange={(event) => setLocationInput(event.target.value)} placeholder="예: 강남역, 성수역, 서울 마포구" /><button type="submit">찾기</button></div>{locationError && <p className="location-error">{locationError}</p>}</form>}</div>}
       {step === "weather" && <ChoiceGrid choices={weatherChoices} onChoose={(choice) => { setWeather(choice); setStep("mood"); }} />}
       {weather && <><UserBubble>{weather.emoji} {weather.label}</UserBubble><ChatBubble><p>{weather.label === "비" ? "비 오는 날이냥! 멀리 가면 피곤하니까 가까운 곳으로 찾아볼게냥." : "좋다냥, 오늘 날씨도 참고할게냥!"}</p><p>지금 기분이나 컨디션은 어떠냥?!</p></ChatBubble></>}
       {step === "mood" && <ChoiceGrid choices={moodChoices} onChoose={(choice) => { setMood(choice); setStep("style"); }} />}

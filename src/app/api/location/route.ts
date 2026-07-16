@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   const query = request.nextUrl.searchParams.get("query")?.trim();
 
   if (!key) return NextResponse.json({ error: "Kakao REST API key is not configured." }, { status: 500 });
-  if (!query) return NextResponse.json({ error: "A location query is required." }, { status: 400 });
+  if (!query || query.length > 100) return NextResponse.json({ error: "A valid location query is required." }, { status: 400 });
 
   try {
     const addressResult = await kakaoFetch<AddressResult>("/search/address.json", new URLSearchParams({ query }), key);
