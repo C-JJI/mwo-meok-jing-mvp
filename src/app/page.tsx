@@ -183,8 +183,9 @@ export default function Home() {
     setStyle(choice);
     setStep("thinking");
     const lookup = searchPromiseRef.current ?? (coordinates ? searchRestaurants(coordinates) : Promise.resolve());
+    const recommendationSession = searchSessionRef.current;
     await Promise.all([lookup, new Promise((resolve) => window.setTimeout(resolve, 900))]);
-    setStep("recommendations");
+    if (recommendationSession === searchSessionRef.current) setStep("recommendations");
   };
 
   const restart = () => {
